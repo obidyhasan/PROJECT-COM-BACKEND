@@ -1,3 +1,10 @@
+// =============================================================
+// models.prisma — SRD Section 22: Complete Database Schema
+// All enums, models, relations, and indexes for the BD e-commerce platform.
+// DO NOT edit directly in store deployments — changes go through template repo.
+// =============================================================
+
+// =============================================================
 // ENUMS
 // =============================================================
 
@@ -186,6 +193,7 @@ model OtpCode {
   createdAt  DateTime   @default(now())
 
   @@index([identifier])
+  @@index([expiresAt])
   @@map("otp_codes")
 }
 
@@ -201,6 +209,7 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -212,6 +221,8 @@ model GuestSession {
   expiresAt   DateTime @db.Timestamptz
   createdAt   DateTime @default(now())
 
+  @@index([sessionId])
+  @@index([expiresAt])
   @@map("guest_sessions")
 }
 
@@ -284,9 +295,12 @@ model Product {
   wishlistItems WishlistItem[]
   attributes    ProductAttribute[]
 
-  @@index([status])
-  @@index([slug])
+  @@index([status], map: "idx_products_status")
+  @@index([slug], map: "idx_products_slug")
   @@index([isFeatured], map: "idx_products_is_featured", where: { isFeatured: true })
+  @@index([isNewArrival], map: "idx_products_is_new_arrival", where: { isNewArrival: true })
+  @@index([isBestSeller], map: "idx_products_is_best_seller", where: { isBestSeller: true })
+  @@index([status, createdAt(sort: Desc)], map: "idx_products_status_created")
   @@map("products")
 }
 
@@ -369,6 +383,7 @@ model Category {
   products ProductCategory[]
 
   @@index([slug])
+  @@index([parentId])
   @@map("categories")
 }
 
@@ -380,6 +395,7 @@ model ProductCategory {
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([productId, categoryId])
+  @@index([categoryId])
   @@map("product_categories")
 }
 
@@ -400,6 +416,7 @@ model ProductTag {
   tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([productId, tagId])
+  @@index([tagId])
   @@map("product_tags")
 }
 
@@ -416,6 +433,7 @@ model InventoryLog {
   adminUser AdminUser? @relation(fields: [adminUserId], references: [id])
 
   @@index([productId])
+  @@index([adminUserId])
   @@map("inventory_logs")
 }
 
@@ -434,6 +452,8 @@ model FlashSale {
 
   items FlashSaleItem[]
 
+  @@index([isActive])
+  @@index([startsAt, endsAt])
   @@map("flash_sales")
 }
 
@@ -448,6 +468,7 @@ model FlashSaleItem {
   flashSale FlashSale @relation(fields: [flashSaleId], references: [id], onDelete: Cascade)
 
   @@unique([flashSaleId, productId])
+  @@index([flashSaleId])
   @@map("flash_sale_items")
 }
 
@@ -494,10 +515,10 @@ model Order {
   userId           String?
   guestSessionId   String?        @db.VarChar(36)
   status           OrderStatus    @default(incomplete)
-  subtotal         Decimal        @db.Decimal(12, 2)
+  subtotal         Decimal        @default(0) @db.Decimal(12, 2)
   couponDiscount   Decimal        @default(0) @db.Decimal(12, 2)
   shippingCharge   Decimal        @default(0) @db.Decimal(12, 2)
-  total            Decimal        @db.Decimal(12, 2)
+  total            Decimal        @default(0) @db.Decimal(12, 2)
   paymentMethod    PaymentMethod?
   paymentStatus    PaymentStatus  @default(unpaid)
   customerName     String?        @db.VarChar(255)
@@ -509,7 +530,7 @@ model Order {
   deliveryAddress  String?        @db.Text
   internalNotes    String?        @db.Text
   lastStep         Int?
-  // Attribution
+  // Attribution — SRD Section 12
   utmSource        String?        @db.VarChar(255)
   utmMedium        String?        @db.VarChar(255)
   utmCampaign      String?        @db.VarChar(255)
@@ -535,6 +556,8 @@ model Order {
   @@index([status, createdAt(sort: Desc)], map: "idx_orders_status_created")
   @@index([customerPhone], map: "idx_orders_customer_phone")
   @@index([userId], map: "idx_orders_user_id")
+  @@index([orderNumber])
+  @@index([paymentStatus])
   @@map("orders")
 }
 
@@ -607,6 +630,8 @@ model Coupon {
 
   usages CouponUsage[]
 
+  @@index([code])
+  @@index([isActive])
   @@map("coupons")
 }
 
@@ -622,6 +647,9 @@ model CouponUsage {
   user   User?  @relation(fields: [userId], references: [id])
   order  Order  @relation(fields: [orderId], references: [id])
 
+  @@index([couponId])
+  @@index([userId])
+  @@index([orderId])
   @@map("coupon_usages")
 }
 
@@ -645,6 +673,9 @@ model Payment {
   order   Order    @relation(fields: [orderId], references: [id])
   refunds Refund[]
 
+  @@index([gateway])
+  @@index([status])
+  @@index([gatewayTransactionId])
   @@map("payments")
 }
 
@@ -664,6 +695,9 @@ model Refund {
   order     Order      @relation(fields: [orderId], references: [id])
   adminUser AdminUser? @relation(fields: [initiatedBy], references: [id])
 
+  @@index([paymentId])
+  @@index([orderId])
+  @@index([status])
   @@map("refunds")
 }
 
@@ -687,6 +721,8 @@ model CourierAssignment {
   statusLogs CourierStatusLog[]
 
   @@index([normalizedStatus], map: "idx_courier_assignments_status")
+  @@index([orderId], map: "idx_courier_assignments_order")
+  @@index([courierName])
   @@map("courier_assignments")
 }
 
@@ -724,6 +760,7 @@ model Review {
   images  ReviewImage[]
 
   @@index([productId])
+  @@index([userId])
   @@index([status])
   @@map("reviews")
 }
@@ -735,6 +772,7 @@ model ReviewImage {
 
   review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
 
+  @@index([reviewId])
   @@map("review_images")
 }
 
@@ -763,6 +801,7 @@ model WishlistItem {
   product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([wishlistId, productId])
+  @@index([wishlistId])
   @@map("wishlist_items")
 }
 
@@ -786,6 +825,8 @@ model NotificationLog {
 
   @@index([userId])
   @@index([status])
+  @@index([eventType])
+  @@index([createdAt(sort: Desc)])
   @@map("notification_logs")
 }
 
@@ -809,6 +850,8 @@ model AdminUser {
   orderNotes      AdminOrderNote[]
   settingsUpdates Setting[]
 
+  @@index([email])
+  @@index([role])
   @@map("admin_users")
 }
 
@@ -832,6 +875,7 @@ model AuditLog {
   @@index([adminUserId], map: "idx_audit_logs_admin_user")
   @@index([createdAt(sort: Desc)], map: "idx_audit_logs_created_at")
   @@index([entityType, entityId])
+  @@index([action])
   @@map("audit_logs")
 }
 
@@ -844,6 +888,7 @@ model Setting {
 
   updater AdminUser? @relation(fields: [updatedBy], references: [id])
 
+  @@index([key])
   @@map("settings")
 }
 
@@ -856,5 +901,6 @@ model Redirect {
   createdAt  DateTime @default(now())
 
   @@index([fromSlug])
+  @@index([isActive])
   @@map("redirects")
 }

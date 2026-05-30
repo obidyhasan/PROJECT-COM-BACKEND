@@ -1,3 +1,8 @@
+// =============================================================
+// src/app/routers/index.ts — Main route registry
+// Part 2: adds /health route
+// =============================================================
+
 import { Router } from "express";
 import { AuthRouter } from "../modules/auth/auth.routes";
 import { UserRouter } from "../modules/user/user.routes";
@@ -15,11 +20,15 @@ import { ZoneRouter } from "../modules/zone/zone.routes";
 import { AdminUserRouter } from "../modules/adminUser/adminUser.routes";
 import { AuditLogRouter } from "../modules/auditLog/auditLog.routes";
 import { SettingRouter } from "../modules/setting/setting.routes";
+import { HealthRouter } from "../modules/health/health.routes";
 
 const router = Router();
 
 const moduleRouters = [
-  // Public
+  // Health — no auth required, used by deployment smoke tests
+  { path: "/health", route: HealthRouter },
+
+  // Public storefront
   { path: "/auth", route: AuthRouter },
   { path: "/products", route: ProductRouter },
   { path: "/categories", route: CategoryRouter },
@@ -30,10 +39,12 @@ const moduleRouters = [
   { path: "/coupons", route: CouponRouter },
   { path: "/flash-sale", route: FlashSaleRouter },
   { path: "/zones", route: ZoneRouter },
+
   // Authenticated user
   { path: "/user", route: UserRouter },
   { path: "/reviews", route: ReviewRouter },
   { path: "/wishlist", route: WishlistRouter },
+
   // Admin
   { path: "/admin/users", route: AdminUserRouter },
   { path: "/admin/audit-logs", route: AuditLogRouter },

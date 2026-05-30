@@ -1,3 +1,10 @@
+// =============================================================
+// src/app.ts — Express application bootstrap
+// Part 2 additions:
+//   - /api/v1/health route (SRD Section 26.2)
+//   - dbErrorHandler middleware before globalErrorHandler
+// =============================================================
+
 import express, { Application, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -5,6 +12,7 @@ import compression from "compression";
 import morgan from "morgan";
 import config from "./app/config";
 import router from "./app/routers";
+import { dbErrorHandler } from "./app/middlewares/dbErrorHandler";
 import globalErrorHandler from "./app/middlewares/globalErrorHandler";
 import notFound from "./app/middlewares/notFound";
 
@@ -38,10 +46,8 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Routes
 app.use("/api/v1", router);
 
-// Health check
-app.get("/api/v1/health", (req: Request, res: Response) => {
+app.get("/", (req: Request, res: Response) => {
   res.json({
-    success: true,
     message: "Server is running",
     environment: config.node_env,
     uptime: process.uptime().toFixed(2) + " seconds",
@@ -49,14 +55,8 @@ app.get("/api/v1/health", (req: Request, res: Response) => {
   });
 });
 
-app.get("/", (req: Request, res: Response) => {
-  res.send({
-    message: "Server Is Running..",
-    environment: config.node_env,
-    uptime: process.uptime().toFixed(2) + " second",
-    timeStamp: new Date().toISOString(),
-  });
-});
+// Database error handler — catches Prisma errors before generic handler
+app.use(dbErrorHandler);
 
 // Global Error Handler
 app.use(globalErrorHandler);
